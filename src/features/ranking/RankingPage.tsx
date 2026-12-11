@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { ArrowRight, Crown, Flame, Gamepad2, Gift, Trophy, Wallet } from "lucide-react";
 import { games, isGame, productUrl, refPrice, type Game } from "@/features/public/games";
 import { livePriceFrom, loadCatalog } from "@/features/public/store";
-import { track } from "@/lib/tracking";
+import { storeLink, track } from "@/lib/tracking";
 import { PublicPage } from "@/features/public/PublicPage";
 import {
   campaign,
@@ -132,7 +132,7 @@ function GapGames({ gap, label }: { gap: number; label: string }) {
         {list.map(({ game, price }) => (
           <a
             key={game.slug}
-            href={`${productUrl(game)}?${ranking.utm}&utm_content=jogo-que-cobre`}
+            href={storeLink(`${productUrl(game)}?${ranking.utm}&utm_content=jogo-que-cobre`)}
             onClick={() =>
               track("links_clique", { item_name: `Ranking: jogo que cobre (${game.short})` })
             }

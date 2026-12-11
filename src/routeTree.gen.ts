@@ -12,9 +12,11 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as BlackRouteImport } from './routes/black'
+import { Route as RankingRouteImport } from './routes/ranking'
 import { Route as AdminBlackRouteImport } from './routes/admin_.black'
 import { Route as ApiLojaRouteImport } from './routes/api.loja'
 import { Route as ApiNuvemshopRouteImport } from './routes/api.nuvemshop'
+import { Route as ApiRankingRouteImport } from './routes/api.ranking'
 import { Route as ApiVendasRouteImport } from './routes/api.vendas'
 
 const IndexRoute = IndexRouteImport.update({
@@ -32,6 +34,11 @@ const BlackRoute = BlackRouteImport.update({
   path: '/black',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RankingRoute = RankingRouteImport.update({
+  id: '/ranking',
+  path: '/ranking',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminBlackRoute = AdminBlackRouteImport.update({
   id: '/admin_/black',
   path: '/admin/black',
@@ -47,6 +54,11 @@ const ApiNuvemshopRoute = ApiNuvemshopRouteImport.update({
   path: '/api/nuvemshop',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiRankingRoute = ApiRankingRouteImport.update({
+  id: '/api/ranking',
+  path: '/api/ranking',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiVendasRoute = ApiVendasRouteImport.update({
   id: '/api/vendas',
   path: '/api/vendas',
@@ -57,18 +69,22 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/black': typeof BlackRoute
+  '/ranking': typeof RankingRoute
   '/admin/black': typeof AdminBlackRoute
   '/api/loja': typeof ApiLojaRoute
   '/api/nuvemshop': typeof ApiNuvemshopRoute
+  '/api/ranking': typeof ApiRankingRoute
   '/api/vendas': typeof ApiVendasRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/black': typeof BlackRoute
+  '/ranking': typeof RankingRoute
   '/admin/black': typeof AdminBlackRoute
   '/api/loja': typeof ApiLojaRoute
   '/api/nuvemshop': typeof ApiNuvemshopRoute
+  '/api/ranking': typeof ApiRankingRoute
   '/api/vendas': typeof ApiVendasRoute
 }
 export interface FileRoutesById {
@@ -76,9 +92,11 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/black': typeof BlackRoute
+  '/ranking': typeof RankingRoute
   '/admin_/black': typeof AdminBlackRoute
   '/api/loja': typeof ApiLojaRoute
   '/api/nuvemshop': typeof ApiNuvemshopRoute
+  '/api/ranking': typeof ApiRankingRoute
   '/api/vendas': typeof ApiVendasRoute
 }
 export interface FileRouteTypes {
@@ -87,27 +105,33 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/black'
+    | '/ranking'
     | '/admin/black'
     | '/api/loja'
     | '/api/nuvemshop'
+    | '/api/ranking'
     | '/api/vendas'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/admin'
     | '/black'
+    | '/ranking'
     | '/admin/black'
     | '/api/loja'
     | '/api/nuvemshop'
+    | '/api/ranking'
     | '/api/vendas'
   id:
     | '__root__'
     | '/'
     | '/admin'
     | '/black'
+    | '/ranking'
     | '/admin_/black'
     | '/api/loja'
     | '/api/nuvemshop'
+    | '/api/ranking'
     | '/api/vendas'
   fileRoutesById: FileRoutesById
 }
@@ -115,9 +139,11 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AdminRoute: typeof AdminRoute
   BlackRoute: typeof BlackRoute
+  RankingRoute: typeof RankingRoute
   AdminBlackRoute: typeof AdminBlackRoute
   ApiLojaRoute: typeof ApiLojaRoute
   ApiNuvemshopRoute: typeof ApiNuvemshopRoute
+  ApiRankingRoute: typeof ApiRankingRoute
   ApiVendasRoute: typeof ApiVendasRoute
 }
 
@@ -144,6 +170,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof BlackRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/ranking': {
+      id: '/ranking'
+      path: '/ranking'
+      fullPath: '/ranking'
+      preLoaderRoute: typeof RankingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin_/black': {
       id: '/admin_/black'
       path: '/admin/black'
@@ -165,6 +198,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiNuvemshopRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/ranking': {
+      id: '/api/ranking'
+      path: '/api/ranking'
+      fullPath: '/api/ranking'
+      preLoaderRoute: typeof ApiRankingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/vendas': {
       id: '/api/vendas'
       path: '/api/vendas'
@@ -179,9 +219,11 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdminRoute: AdminRoute,
   BlackRoute: BlackRoute,
+  RankingRoute: RankingRoute,
   AdminBlackRoute: AdminBlackRoute,
   ApiLojaRoute: ApiLojaRoute,
   ApiNuvemshopRoute: ApiNuvemshopRoute,
+  ApiRankingRoute: ApiRankingRoute,
   ApiVendasRoute: ApiVendasRoute,
 }
 export const routeTree = rootRouteImport

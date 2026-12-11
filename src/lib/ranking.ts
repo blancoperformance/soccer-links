@@ -139,7 +139,18 @@ export function lookup(
   list: RankEntry[],
   order: string,
   email: string,
-): { pos: number; name: string; total: number; leader: number; toLead: number } | null {
+): {
+  pos: number;
+  name: string;
+  total: number;
+  leader: number;
+  leaderName: string;
+  toLead: number;
+  /** Vantagem sobre o 2º (só quando é o 1º). */
+  ahead: number;
+  /** Quanto falta pro top 10 (0 = já está). */
+  toTop10: number;
+} | null {
   const o = order.replace(/\D/g, "");
   const m = email.trim().toLowerCase();
   if (!o || !m) return null;
@@ -147,11 +158,16 @@ export function lookup(
   if (idx < 0) return null;
   const leader = list[0]!.total;
   const me = list[idx]!;
+  const r2 = (n: number) => Math.round(n * 100) / 100;
+  const tenth = list[9]?.total ?? 0;
   return {
     pos: idx + 1,
     name: me.name,
     total: me.total,
     leader,
-    toLead: idx === 0 ? 0 : Math.round((leader - me.total + 0.01) * 100) / 100,
+    leaderName: list[0]!.name,
+    toLead: idx === 0 ? 0 : r2(leader - me.total + 0.01),
+    ahead: idx === 0 ? r2(me.total - (list[1]?.total ?? 0)) : 0,
+    toTop10: idx < 10 ? 0 : r2(tenth - me.total + 0.01),
   };
 }

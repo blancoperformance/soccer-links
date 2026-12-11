@@ -1,5 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { ArrowRight, Crown, Gamepad2, Gift, Trophy, Wallet } from "lucide-react";
+import { ArrowRight, Crown, Flame, Gamepad2, Gift, Trophy, Wallet } from "lucide-react";
+import { games, isGame, productUrl, refPrice, type Game } from "@/features/public/games";
+import { livePriceFrom, loadCatalog } from "@/features/public/store";
 import { track } from "@/lib/tracking";
 import { PublicPage } from "@/features/public/PublicPage";
 import {
@@ -18,7 +20,16 @@ import { ranking, rankingRules } from "./config";
 
 type Row = { pos: number; name: string; total: number };
 type Board = { updatedAt: string; participants: number; top: Row[]; leader: number };
-type Me = { pos: number; name: string; total: number; leader: number; toLead: number };
+type Me = {
+  pos: number;
+  name: string;
+  total: number;
+  leader: number;
+  leaderName: string;
+  toLead: number;
+  ahead: number;
+  toTop10: number;
+};
 
 const brl = (v: number) =>
   v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", minimumFractionDigits: 2 });
@@ -74,8 +85,75 @@ function split(ms: number) {
   };
 }
 
-const goTo = (id: string) =>
-  document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+const goTo = (id: string, block: ScrollLogicalPosition = "start") =>
+  document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block });
+
+const siteUrl = (content: string) => `${ranking.store}/?${ranking.utm}&utm_content=${content}`;
+const first = (name: string) => name.split(" ")[0] ?? name;
+
+/** Jogos que sozinhos cobrem a diferença: os mais baratos que passam do valor que falta. */
+function useGapGames(gap: number) {
+  const [list, setList] = useState<{ game: Game; price: number }[] | null>(null);
+  useEffect(() => {
+    if (gap <= 0) return;
+    let on = true;
+    void loadCatalog().then((cat) => {
+      const seen = new Set<string>();
+      const picks = games
+        .filter(
+          (g) =>
+            isGame(g) &&
+            (g.collections.includes("mais-vendidos") || g.collections.includes("lancamentos")),
+        )
+        .map((g) => ({
+          game: g,
+          price: cat ? (livePriceFrom(cat[g.slug] ?? null) ?? NaN) : refPrice(g),
+        }))
+        .filter((x) => Number.isFinite(x.price) && x.price >= gap)
+        .sort((a, b) => a.price - b.price)
+        .filter((x) => (seen.has(x.game.short) ? false : (seen.add(x.game.short), true)))
+        .slice(0, 3);
+      if (on) setList(picks);
+    });
+    return () => {
+      on = false;
+    };
+  }, [gap]);
+  return list;
+}
+
+function GapGames({ gap, label }: { gap: number; label: string }) {
+  const list = useGapGames(gap);
+  if (!list?.length) return null;
+  return (
+    <div className="mt-3">
+      <p className="text-[12px] font-semibold uppercase tracking-[.12em] text-white/75">{label}</p>
+      <div className="mt-2 grid gap-1.5">
+        {list.map(({ game, price }) => (
+          <a
+            key={game.slug}
+            href={`${productUrl(game)}?${ranking.utm}&utm_content=jogo-que-cobre`}
+            onClick={() =>
+              track("links_clique", { item_name: `Ranking: jogo que cobre (${game.short})` })
+            }
+            className="flex items-center justify-between gap-3 rounded-[12px] bg-white px-3.5 py-2.5 text-[#0f0f0f] transition hover:bg-white/90"
+          >
+            <span className="min-w-0">
+              <span className="block truncate text-[13.5px] font-semibold">{game.short}</span>
+              <span className="block text-[11.5px] text-[#6b6b73]">
+                {game.platforms.join(" e ")}
+              </span>
+            </span>
+            <span className="shrink-0 text-right">
+              <span className="block text-[11px] text-[#6b6b73]">a partir de</span>
+              <span className="block text-[14px] font-bold text-[#8a00c2]">{brl(price)}</span>
+            </span>
+          </a>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 const START = Date.parse(ranking.start);
 const END = Date.parse(ranking.end);
@@ -93,7 +171,15 @@ const goldText = {
 
 /* ---------- peças ---------- */
 
-function Avatar({ name, size = 44, lead = false }: { name: string; size?: number; lead?: boolean }) {
+function Avatar({
+  name,
+  size = 44,
+  lead = false,
+}: {
+  name: string;
+  size?: number;
+  lead?: boolean;
+}) {
   return (
     <span
       className={`font-display flex shrink-0 items-center justify-center rounded-full font-semibold text-white ring-2 ${lead ? "ring-[#d77bff]" : "ring-white/15"}`}
@@ -196,10 +282,13 @@ function Strip({ now }: { now: number | null }) {
           </span>
         </p>
         <a
-          href="/"
+          href={siteUrl("barra-topo")}
+          onClick={() =>
+            track("links_clique", { item_name: "Ranking: barra do topo, ir pro site" })
+          }
           className="shrink-0 rounded-full bg-white px-3 py-1.5 text-[12px] font-bold text-[#8a00c2] hover:bg-white/90"
         >
-          Todos os links
+          Ir pro site
         </a>
       </div>
     </div>
@@ -232,6 +321,7 @@ function Show({ now, board }: { now: number | null; board: Board | null }) {
       if (j?.me) {
         setMe(j.me);
         setState("ok");
+        setTimeout(() => goTo("meu-resultado", "center"), 80);
       } else setState("none");
     } catch {
       setState("none");
@@ -276,22 +366,20 @@ function Show({ now, board }: { now: number | null; board: Board | null }) {
               <Trophy className="h-4 w-4" strokeWidth={2} aria-hidden />
               Ranking de dezembro
             </p>
-            <h1 className="mt-1">
+            <h1 className="font-display mt-2 leading-none">
+              <span className="block text-[30px] font-semibold sm:text-[36px]">Ganhe</span>
               <span
-                className="font-display block text-[92px] font-black leading-[.88] tracking-[-.05em] sm:text-[120px]"
+                className="block text-[68px] font-black leading-[.95] tracking-[-.045em] sm:text-[84px]"
                 style={{ ...goldText, filter: "drop-shadow(0 10px 40px rgba(192,0,255,.55))" }}
               >
                 R$ 500
               </span>
-              <span className="font-display mt-2 block text-[24px] font-semibold leading-tight sm:text-[28px]">
-                em jogos pra quem
-                <br />
-                mais comprar até 31/12.
+              <span className="mt-1 block text-[22px] font-semibold leading-tight sm:text-[26px]">
+                em jogos na Soccer.
               </span>
             </h1>
             <p className="mt-3 max-w-[400px] text-[14px] leading-relaxed text-white/70">
-              Cada compra na Soccer soma no teu nome. Quem tiver o maior total no fim do mês leva o
-              vale. Presente de Natal também conta.
+              Quem mais comprar até 31/12 leva. Cada pedido soma no teu nome, até presente de Natal.
             </p>
 
             <div className="mt-5">
@@ -305,17 +393,17 @@ function Show({ now, board }: { now: number | null; board: Board | null }) {
             </div>
 
             <div className="mt-6 flex flex-wrap gap-2.5">
-              <button
-                type="button"
-                onClick={() => buy("palco")}
+              <a
+                href={siteUrl("palco")}
+                onClick={() => track("links_clique", { item_name: "Ranking: palco, ir pro site" })}
                 className="flex h-12 items-center gap-2 rounded-[12px] bg-[#c000ff] px-5 text-[15px] font-semibold text-white shadow-[0_14px_40px_-12px_rgba(192,0,255,.9)] transition hover:brightness-110"
               >
-                Escolher meu jogo
+                Comprar no site
                 <ArrowRight className="h-4 w-4" aria-hidden />
-              </button>
+              </a>
               <button
                 type="button"
-                onClick={() => goTo("minha-posicao")}
+                onClick={() => goTo("minha-posicao", "center")}
                 className="flex h-12 items-center rounded-[12px] border border-white/25 px-5 text-[15px] font-semibold text-white transition hover:border-white/60"
               >
                 Ver minha posição
@@ -326,10 +414,32 @@ function Show({ now, board }: { now: number | null; board: Board | null }) {
           <div>
             <Podium top={top} />
             {board && board.leader > 0 && !closed && (
-              <p className="mt-4 rounded-[14px] border border-[#c000ff]/40 bg-[#c000ff]/15 px-4 py-3 text-[13.5px] leading-snug text-white/90">
-                Pra tomar o 1º lugar agora, basta chegar em{" "}
-                <b className="text-[#e7a6ff]">{brl(board.leader + 0.01)}</b> em compras.
-              </p>
+              <div className="mt-4 grid gap-2">
+                {top[1] && (
+                  <p className="flex items-start gap-2.5 rounded-[14px] border border-[#c000ff]/40 bg-[#c000ff]/15 px-4 py-3 text-[13.5px] leading-snug text-white/90">
+                    <Flame className="mt-0.5 h-4 w-4 shrink-0 text-[#e7a6ff]" aria-hidden />
+                    <span>
+                      {first(top[0]!.name)} tá só{" "}
+                      <b className="text-[#e7a6ff]">{brl(top[0]!.total - top[1].total)}</b> na
+                      frente de {first(top[1].name)}. O 1º pode mudar a qualquer compra.
+                    </span>
+                  </p>
+                )}
+                <div className="grid grid-cols-2 gap-2 text-center">
+                  <p className="rounded-[14px] bg-white/[.06] px-3 py-2.5">
+                    <span className="block text-[11px] text-white/60">Pra assumir o 1º</span>
+                    <span className="font-display block text-[17px] font-semibold text-white">
+                      {brl(board.leader + 0.01)}
+                    </span>
+                  </p>
+                  <p className="rounded-[14px] bg-white/[.06] px-3 py-2.5">
+                    <span className="block text-[11px] text-white/60">Pra entrar no top 10</span>
+                    <span className="font-display block text-[17px] font-semibold text-white">
+                      {brl((top[ranking.showTop - 1]?.total ?? 0) + 0.01)}
+                    </span>
+                  </p>
+                </div>
+              </div>
             )}
           </div>
         </div>
@@ -404,6 +514,11 @@ function Show({ now, board }: { now: number | null; board: Board | null }) {
                         leva R$ 500
                       </span>
                     ) : null}
+                    {!lead && r && top[0] ? (
+                      <span className="block text-[11.5px] font-normal text-mts-muted">
+                        a {brl(top[0].total - r.total)} do 1º
+                      </span>
+                    ) : null}
                   </span>
                   <span
                     className={`shrink-0 text-[14px] font-semibold tabular-nums ${lead ? "text-white" : "text-mts-text"}`}
@@ -465,28 +580,49 @@ function Show({ now, board }: { now: number | null; board: Board | null }) {
               </button>
             </div>
             {state === "ok" && me && (
-              <div className="mt-3 rounded-[14px] bg-white/15 p-3.5">
-                <p className="font-display text-[26px] font-semibold leading-none">
-                  {me.pos}º lugar
-                </p>
-                <p className="mt-1.5 text-[13.5px] leading-snug text-white/90">
+              <div id="meu-resultado" className="mt-3 scroll-mt-6 rounded-[16px] bg-black/25 p-4">
+                <p className="text-[13px] text-white/80">{first(me.name)}, você tá em</p>
+                <p className="font-display text-[40px] font-black leading-none">{me.pos}º lugar</p>
+                <p className="mt-2 text-[14px] leading-snug text-white">
                   {me.pos === 1 ? (
-                    <>Você tá na frente com {brl(me.total)}. Segura até 31/12.</>
+                    <>
+                      Os R$ 500 hoje são seus. Mas o 2º tá só{" "}
+                      <b className="text-[#ffd6f5]">{brl(me.ahead)}</b> atrás. Mais um jogo e você
+                      abre vantagem.
+                    </>
+                  ) : me.toLead <= 150 ? (
+                    <>
+                      Falta pouco. Com <b className="text-[#ffd6f5]">{brl(me.toLead)}</b> você passa{" "}
+                      {first(me.leaderName)} e assume o 1º.
+                    </>
+                  ) : me.toTop10 > 0 ? (
+                    <>
+                      Com <b className="text-[#ffd6f5]">{brl(me.toTop10)}</b> você entra no top 10.
+                      Pro 1º faltam {brl(me.toLead)}.
+                    </>
                   ) : (
                     <>
-                      Você tem {brl(me.total)}. Faltam <b>{brl(me.toLead)}</b> pra passar o 1º.
+                      Faltam <b className="text-[#ffd6f5]">{brl(me.toLead)}</b> pra passar{" "}
+                      {first(me.leaderName)}. Dá pra chegar até 31/12.
                     </>
                   )}
                 </p>
-                {me.pos !== 1 && (
-                  <button
-                    type="button"
-                    onClick={() => buy("minha posição")}
-                    className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-[12px] bg-white text-[14px] font-bold text-[#8a00c2]"
-                  >
-                    Escolher o próximo jogo <ArrowRight className="h-4 w-4" aria-hidden />
-                  </button>
-                )}
+                <GapGames
+                  gap={me.pos === 1 ? me.ahead : me.toLead}
+                  label={
+                    me.pos === 1 ? "Um desses e você abre vantagem" : "Só um desses já te põe em 1º"
+                  }
+                />
+                <a
+                  href={siteUrl("minha-posicao")}
+                  onClick={() =>
+                    track("links_clique", { item_name: "Ranking: minha posição, comprar agora" })
+                  }
+                  className="mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-[12px] bg-white text-[15px] font-bold text-[#8a00c2]"
+                >
+                  {me.pos === 1 ? "Garantir meu 1º lugar" : "Comprar agora e subir"}
+                  <ArrowRight className="h-4 w-4" aria-hidden />
+                </a>
               </div>
             )}
             {state === "none" && (

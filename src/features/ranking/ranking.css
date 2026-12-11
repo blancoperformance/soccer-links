@@ -1,0 +1,68 @@
+/* Movimento do Ranking de dezembro. Leve, só CSS, respeita quem pede menos movimento. */
+
+@keyframes rk-marquee {
+  to {
+    transform: translateX(-50%);
+  }
+}
+.rk-marquee {
+  display: flex;
+  width: max-content;
+  animation: rk-marquee 38s linear infinite;
+}
+
+@keyframes rk-float {
+  0%,
+  100% {
+    transform: rotate(-5deg) translateY(0);
+  }
+  50% {
+    transform: rotate(-3deg) translateY(-8px);
+  }
+}
+.rk-float {
+  animation: rk-float 5s ease-in-out infinite;
+}
+
+@keyframes rk-shine {
+  0% {
+    transform: translateX(-120%) skewX(-20deg);
+  }
+  60%,
+  100% {
+    transform: translateX(260%) skewX(-20deg);
+  }
+}
+.rk-shine::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+  animation: rk-shine 3.2s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes rk-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(192, 0, 255, 0.7), 0 14px 40px -12px rgba(192, 0, 255, 0.9);
+  }
+  70% {
+    box-shadow: 0 0 0 14px rgba(192, 0, 255, 0), 0 14px 40px -12px rgba(192, 0, 255, 0.9);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(192, 0, 255, 0), 0 14px 40px -12px rgba(192, 0, 255, 0.9);
+  }
+}
+.rk-pulse {
+  animation: rk-pulse 2s ease-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rk-marquee,
+  .rk-float,
+  .rk-pulse,
+  .rk-shine::after {
+    animation: none;
+  }
+}

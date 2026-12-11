@@ -141,7 +141,7 @@ export function GtaCard({ onOpen, onShelf }: { onOpen: (g: Game) => void; onShel
         className="pointer-events-none absolute -right-10 -top-10 h-44 w-44 rounded-full bg-[#c000ff]/30 blur-3xl"
       />
       <p className="relative text-[13px] font-semibold text-[#d77bff]">
-        Pré-venda · PS5 · chega 19/11
+        Já disponível · PS5
       </p>
       <div className="relative mt-3 grid grid-cols-[1fr_42%] items-center gap-4">
         <div>
@@ -149,7 +149,7 @@ export function GtaCard({ onOpen, onShelf }: { onOpen: (g: Game) => void; onShel
             GTA 6
           </h3>
           <p className="mt-3 text-[13px] leading-relaxed text-white/70">
-            A entrega é pelo e-mail, no lançamento.
+            Chega no seu e-mail. No Pix, em geral em até 30 min.
           </p>
         </div>
         <button

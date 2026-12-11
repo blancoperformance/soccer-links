@@ -270,8 +270,8 @@ export const community = {
   },
   vip: {
     enabled: true,
-    title: "Grupo VIP da Black",
-    sub: "As ofertas da Black e o preço do fim de semana do GTA 6 antes do site",
+    title: "Grupo VIP da Soccer",
+    sub: "As ofertas saem primeiro no grupo, antes do site. É de graça",
     url: "/black",
   },
   playlist: { enabled: false, title: "", sub: "", url: "" },

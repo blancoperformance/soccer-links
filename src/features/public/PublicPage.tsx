@@ -455,6 +455,10 @@ export interface PublicPageProps {
   trust?: { icon: "mail" | "shield" | "clock"; title: string; text: string }[];
   quickAnswers?: { q: string; a: string; action?: { label: string; url: string } }[];
   community?: { vip?: { enabled: boolean; title: string; sub: string; url: string } };
+  /** Página especial (ex.: /ranking): faixa no topo, texto da capa e bloco antes do GTA 6. */
+  topStrip?: React.ReactNode;
+  heroSlot?: React.ReactNode;
+  asideTop?: React.ReactNode;
 }
 
 export function PublicPage({
@@ -469,6 +473,9 @@ export function PublicPage({
   trust = [],
   quickAnswers = [],
   community,
+  topStrip,
+  heroSlot,
+  asideTop,
 }: PublicPageProps) {
   const [now, setNow] = useState<Date | null>(null);
   const shelves = useMemo(() => getShelves(now ?? new Date()), [now]);
@@ -638,6 +645,7 @@ export function PublicPage({
 
   return (
     <div data-theme={theme} className="mts-theme min-h-screen bg-mts-page font-sans">
+      {topStrip}
       <nav
         aria-label="Seções"
         className={`fixed inset-x-0 top-0 z-30 flex justify-center border-b border-mts-btn-border bg-mts-column/95 backdrop-blur transition-all duration-300 ${showNav && !quizOpen && !sheet ? "translate-y-0 opacity-100" : "pointer-events-none -translate-y-full opacity-0"}`}
@@ -761,7 +769,9 @@ export function PublicPage({
               </a>
             </p>
             <h1 className="sr-only">{profile.name}</h1>
-            {campaignOn || blackOn ? (
+            {heroSlot ? (
+              heroSlot
+            ) : campaignOn || blackOn ? (
               <BlackHero
                 weekTheme={campaignOn}
                 onOpenGame={(g) => openGame(g)}
@@ -832,6 +842,7 @@ export function PublicPage({
           </header>
 
           <div className="px-4 sm:px-0">
+            {asideTop}
             <GtaCard
               onOpen={(g) => openGame(g)}
               onShelf={() => {

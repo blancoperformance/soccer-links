@@ -14,10 +14,13 @@ export interface RankOrder {
   payment_status?: string;
   contact_identification?: string | null;
   contact_email?: string | null;
+  contact_name?: string | null;
+  customer?: { name?: string | null } | null;
 }
 
 export interface RankEntry {
   key: string;
+  name: string;
   total: number;
   /** Momento em que chegou no total atual (desempate). */
   reachedAt: number;
@@ -27,7 +30,7 @@ export interface RankEntry {
 export interface Board {
   updatedAt: string;
   participants: number;
-  top: { pos: number; total: number }[];
+  top: { pos: number; name: string; total: number }[];
   leader: number;
   truncated: boolean;
 }
@@ -38,6 +41,17 @@ const num = (v: unknown) => {
 };
 
 const MAX_PAGES = 40;
+
+const LINKS = new Set(["de", "da", "do", "das", "dos", "e", "di", "du"]);
+const cap = (w: string) => w.charAt(0).toLocaleUpperCase("pt-BR") + w.slice(1).toLocaleLowerCase("pt-BR");
+/** "LUCAS ALVES BLANCO" -> "Lucas B." Só o primeiro nome e a inicial do último sobrenome. */
+export function shortName(full: string): string {
+  const words = full.trim().split(/\s+/).filter((w) => w && !LINKS.has(w.toLowerCase()));
+  if (!words.length) return "Comprador";
+  const first = cap(words[0]!);
+  if (words.length === 1) return first;
+  return `${first} ${words[words.length - 1]!.charAt(0).toLocaleUpperCase("pt-BR")}.`;
+}
 
 export async function fetchRankOrders(
   storeId: string,
@@ -56,7 +70,7 @@ export async function fetchRankOrders(
       per_page: "200",
       page: String(page),
       fields:
-        "number,created_at,paid_at,total,status,payment_status,contact_identification,contact_email",
+        "number,created_at,paid_at,total,status,payment_status,contact_identification,contact_email,contact_name,customer",
     });
     const r = await fetcher(
       `https://api.nuvemshop.com.br/v1/${encodeURIComponent(storeId)}/orders?${q.toString()}`,
@@ -92,7 +106,13 @@ export function buildRanking(orders: RankOrder[], endMs: number): RankEntry[] {
     if (doc.length !== 11) continue;
     const when = Date.parse(o.paid_at || o.created_at || "");
     if (!Number.isFinite(when) || when > endMs) continue;
-    const e = map.get(doc) ?? { key: doc, total: 0, reachedAt: when, orders: [] };
+    const e = map.get(doc) ?? {
+      key: doc,
+      name: shortName(String(o.contact_name || o.customer?.name || "")),
+      total: 0,
+      reachedAt: when,
+      orders: [],
+    };
     e.total = Math.round((e.total + num(o.total)) * 100) / 100;
     e.reachedAt = when;
     e.orders.push({
@@ -108,7 +128,7 @@ export function toBoard(list: RankEntry[], showTop: number, truncated: boolean):
   return {
     updatedAt: new Date().toISOString(),
     participants: list.length,
-    top: list.slice(0, showTop).map((e, i) => ({ pos: i + 1, total: e.total })),
+    top: list.slice(0, showTop).map((e, i) => ({ pos: i + 1, name: e.name, total: e.total })),
     leader: list[0]?.total ?? 0,
     truncated,
   };
@@ -119,7 +139,7 @@ export function lookup(
   list: RankEntry[],
   order: string,
   email: string,
-): { pos: number; total: number; leader: number; toLead: number } | null {
+): { pos: number; name: string; total: number; leader: number; toLead: number } | null {
   const o = order.replace(/\D/g, "");
   const m = email.trim().toLowerCase();
   if (!o || !m) return null;
@@ -129,6 +149,7 @@ export function lookup(
   const me = list[idx];
   return {
     pos: idx + 1,
+    name: me.name,
     total: me.total,
     leader,
     toLead: idx === 0 ? 0 : Math.round((leader - me.total + 0.01) * 100) / 100,

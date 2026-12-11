@@ -12,7 +12,7 @@ export const ranking = {
   resultDay: "segunda, 04/01",
   voucherUntil: "31/01/2027",
   /** Quantas posições aparecem no placar. */
-  showTop: 5,
+  showTop: 10,
   store: "https://lojasoccergames.com.br",
   utm: "utm_source=links&utm_medium=ranking&utm_campaign=ranking-dez26",
 };
@@ -24,5 +24,5 @@ export const rankingRules = [
   "Quem tiver a maior soma em 31/12 leva R$ 500 em vale-compra na Soccer Games, pra usar até 31/01/2027.",
   "Empate: leva quem chegou primeiro no valor.",
   "O resultado sai na segunda, 04/01, e o vale vai pelo WhatsApp ou e-mail do pedido. O vale não é trocado por dinheiro.",
-  "O placar desta página atualiza sozinho a cada poucos minutos e não mostra nome de ninguém, só valores.",
+  "O placar mostra só o primeiro nome e a inicial do sobrenome, e atualiza sozinho a cada poucos minutos.",
 ];

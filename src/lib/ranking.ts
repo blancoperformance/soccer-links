@@ -145,8 +145,8 @@ export function lookup(
   if (!o || !m) return null;
   const idx = list.findIndex((e) => e.orders.some((x) => x.number === o && x.email === m));
   if (idx < 0) return null;
-  const leader = list[0].total;
-  const me = list[idx];
+  const leader = list[0]!.total;
+  const me = list[idx]!;
   return {
     pos: idx + 1,
     name: me.name,

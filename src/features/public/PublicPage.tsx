@@ -457,6 +457,8 @@ export interface PublicPageProps {
   community?: { vip?: { enabled: boolean; title: string; sub: string; url: string } };
   /** Página especial (ex.: /ranking): faixa no topo, texto da capa e bloco antes do GTA 6. */
   topStrip?: React.ReactNode;
+  /** Seção de largura cheia antes da capa e da loja. */
+  topSlot?: React.ReactNode;
   heroSlot?: React.ReactNode;
   asideTop?: React.ReactNode;
 }
@@ -474,6 +476,7 @@ export function PublicPage({
   quickAnswers = [],
   community,
   topStrip,
+  topSlot,
   heroSlot,
   asideTop,
 }: PublicPageProps) {
@@ -715,6 +718,7 @@ export function PublicPage({
         </div>
       </nav>
 
+      {topSlot}
       <main className="mx-auto min-h-screen w-full max-w-[520px] pb-28 sm:pt-4 lg:grid lg:max-w-[1240px] lg:grid-cols-[minmax(360px,400px)_minmax(0,1fr)] lg:items-start lg:gap-8 lg:px-8 lg:pt-8">
         {/* No computador: coluna fixa com a capa e os atalhos; o catálogo ocupa o resto da tela. */}
         <aside className="sg-aside">

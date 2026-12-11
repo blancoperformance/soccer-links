@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { isWeeklyPromotionActive } from "@/features/public/promotion";
 import { isBlackHighlightOn, PublicPage } from "@/features/public/PublicPage";
+import { RankingTeaser } from "@/features/ranking/RankingPage";
 import {
   campaign,
   community,
@@ -55,6 +56,7 @@ function Index() {
       trust={trust}
       quickAnswers={quickAnswers}
       community={community}
+      asideTop={<RankingTeaser />}
     />
   );
 }

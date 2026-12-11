@@ -168,6 +168,15 @@
     background-color: var(--color-background);
     color: var(--color-foreground);
   }
+
+  /* Tailwind 4 tira a mãozinha dos botões. No computador ela precisa aparecer. */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  summary,
+  label[for],
+  select {
+    cursor: pointer;
+  }
 }
 
 /* Soccer Games default: black with the store purple (#C000FF). */

@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { ChevronDown, Crown, Trophy } from "lucide-react";
+import { ArrowRight, Crown, Gamepad2, Gift, Trophy, Wallet } from "lucide-react";
 import { track } from "@/lib/tracking";
 import { PublicPage } from "@/features/public/PublicPage";
 import {
@@ -22,16 +22,28 @@ type Me = { pos: number; name: string; total: number; leader: number; toLead: nu
 
 const brl = (v: number) =>
   v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", minimumFractionDigits: 2 });
+const pad = (n: number) => String(n).padStart(2, "0");
 
-function useBoard() {
+/* ---------- dados ---------- */
+
+let shared: Promise<Board | null> | null = null;
+let sharedAt = 0;
+function fetchBoard(): Promise<Board | null> {
+  if (!shared || Date.now() - sharedAt > 60000) {
+    sharedAt = Date.now();
+    shared = fetch("/api/ranking")
+      .then((r) => r.json())
+      .then((b) => (Array.isArray(b?.top) ? (b as Board) : null))
+      .catch(() => null);
+  }
+  return shared;
+}
+
+export function useBoard() {
   const [board, setBoard] = useState<Board | null>(null);
   useEffect(() => {
     let alive = true;
-    const load = () =>
-      fetch("/api/ranking")
-        .then((r) => r.json())
-        .then((b) => alive && Array.isArray(b?.top) && setBoard(b))
-        .catch(() => {});
+    const load = () => fetchBoard().then((b) => alive && b && setBoard(b));
     load();
     const t = setInterval(load, 120000);
     return () => {
@@ -61,116 +73,149 @@ function split(ms: number) {
     s: Math.floor((left % 6e4) / 1e3),
   };
 }
-const pad = (n: number) => String(n).padStart(2, "0");
 
 const goTo = (id: string) =>
   document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
 
-/** Faixa roxa no topo da página. */
-function Strip({ now }: { now: number | null }) {
-  const t = split(Date.parse(ranking.end) - (now ?? Date.parse(ranking.start)));
+const START = Date.parse(ranking.start);
+const END = Date.parse(ranking.end);
+const XMAS = Date.parse(ranking.christmas);
+
+/** O card aparece no links do dia em que começa até 5 dias depois de fechar. */
+export const isRankingOn = (now = Date.now()) => now >= START && now <= END + 5 * 864e5;
+
+const goldText = {
+  background: "linear-gradient(180deg,#ffffff 0%,#f1d2ff 45%,#c56bff 100%)",
+  WebkitBackgroundClip: "text",
+  backgroundClip: "text",
+  color: "transparent",
+} as const;
+
+/* ---------- peças ---------- */
+
+function Avatar({ name, size = 44, lead = false }: { name: string; size?: number; lead?: boolean }) {
   return (
-    <div className="relative z-40 bg-[#c000ff] text-white">
-      <div className="mx-auto flex max-w-[520px] items-center justify-between gap-3 px-4 py-2.5 sm:px-6 lg:max-w-[1240px] lg:px-8">
-        <p className="min-w-0 text-[12.5px] leading-tight">
-          <b className="font-semibold">
-            Ranking<span className="hidden sm:inline"> de dezembro</span>
-          </b>
-          <span className="text-white/85"> · R$ 500 em jogos pro 1º</span>
-          <span className="hidden text-white/85 sm:inline">
-            {" "}
-            · fecha em {t.d}d {pad(t.h)}h {pad(t.m)}m
-          </span>
-        </p>
-        <button
-          type="button"
-          onClick={() => {
-            track("links_clique", { item_name: "Ranking: barra do topo" });
-            goTo("placar");
-          }}
-          className="shrink-0 rounded-full bg-white px-3 py-1.5 text-[12px] font-bold text-[#8a00c2]"
-        >
-          Ver placar
-        </button>
+    <span
+      className={`font-display flex shrink-0 items-center justify-center rounded-full font-semibold text-white ring-2 ${lead ? "ring-[#d77bff]" : "ring-white/15"}`}
+      style={{
+        width: size,
+        height: size,
+        fontSize: size * 0.42,
+        background: lead
+          ? "linear-gradient(145deg,#e7a6ff 0%,#c000ff 55%,#6d00a8 100%)"
+          : "linear-gradient(145deg,#3a3a44 0%,#1b1b22 100%)",
+      }}
+      aria-hidden
+    >
+      {name.charAt(0)}
+    </span>
+  );
+}
+
+function Podium({ top }: { top: (Row | null)[] }) {
+  const height = ["h-[132px]", "h-[96px]", "h-[72px]"];
+  return (
+    <div className="grid grid-cols-3 items-end gap-2.5">
+      {[1, 0, 2].map((i) => {
+        const r = top[i] ?? null;
+        const first = i === 0;
+        return (
+          <div key={i} className="flex min-w-0 flex-col items-center">
+            {first && <Crown className="mb-1 h-6 w-6 text-[#d77bff]" strokeWidth={2} aria-hidden />}
+            <Avatar name={r?.name ?? "?"} size={first ? 54 : 44} lead={first} />
+            <span
+              className={`mt-2 w-full truncate text-center font-semibold ${first ? "text-[15px] text-white" : "text-[13px] text-white/85"}`}
+            >
+              {r?.name ?? "Vaga aberta"}
+            </span>
+            <span
+              className={`font-display text-center tabular-nums ${first ? "text-[15px] font-semibold text-[#e7a6ff]" : "text-[12.5px] text-white/60"}`}
+            >
+              {r ? brl(r.total) : "R$ 0,00"}
+            </span>
+            <div
+              className={`mt-2.5 flex w-full items-start justify-center rounded-t-[16px] pt-3 ${height[i]} ${first ? "bg-[linear-gradient(180deg,#c000ff_0%,#7a00b3_100%)] shadow-[0_-12px_40px_-10px_rgba(192,0,255,.8)]" : "border border-b-0 border-white/10 bg-white/[.06]"}`}
+            >
+              <span
+                className={`font-display font-black leading-none ${first ? "text-[40px] text-white" : "text-[28px] text-white/45"}`}
+              >
+                {i + 1}º
+              </span>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function Countdown({ now }: { now: number | null }) {
+  const toXmas = (now ?? 0) < XMAS;
+  const t = split((toXmas ? XMAS : END) - (now ?? START));
+  return (
+    <div>
+      <p className="text-[11px] font-semibold uppercase tracking-[.16em] text-white/55">
+        {toXmas ? "Faltam pro Natal" : "Faltam pro ranking fechar"}
+      </p>
+      <div className="mt-2 grid max-w-[340px] grid-cols-4 gap-2">
+        {(
+          [
+            [t.d, "dias"],
+            [t.h, "horas"],
+            [t.m, "min"],
+            [t.s, "seg"],
+          ] as const
+        ).map(([v, l]) => (
+          <div
+            key={l}
+            className="rounded-[12px] border border-white/15 bg-white/[.06] py-2 text-center"
+          >
+            <span className="font-display block text-[24px] font-semibold tabular-nums leading-none text-white">
+              {now === null ? "--" : pad(v)}
+            </span>
+            <span className="mt-1 block text-[10.5px] text-white/55">{l}</span>
+          </div>
+        ))}
       </div>
     </div>
   );
 }
 
-/** Texto da capa preta, no lugar do "Seu próximo jogo". */
-function Hero({ now, board }: { now: number | null; board: Board | null }) {
-  const xmas = Date.parse(ranking.christmas);
-  const end = Date.parse(ranking.end);
-  const toXmas = (now ?? 0) < xmas;
-  const t = split((toXmas ? xmas : end) - (now ?? Date.parse(ranking.start)));
-  const closed = now !== null && now > end;
+/* ---------- faixa do topo ---------- */
+
+function Strip({ now }: { now: number | null }) {
+  const t = split(END - (now ?? START));
   return (
-    <>
-      <p className="relative mt-6 flex items-center gap-2 text-[13px] font-semibold text-[#d77bff]">
-        <Trophy className="h-4 w-4" strokeWidth={2} aria-hidden />
-        Ranking de dezembro
-      </p>
-      <p className="font-display relative mt-2 text-[34px] font-semibold leading-[1.02]">
-        R$ 500 em jogos
-        <br />
-        <span className="text-[#d77bff]">pra quem mais comprar.</span>
-      </p>
-      <p className="relative mt-3 max-w-[340px] text-[14px] leading-relaxed text-white/70">
-        Vale de 10 a 31/12. Toda compra soma, até presente de Natal.
-      </p>
-
-      {closed ? (
-        <p className="relative mt-5 text-[14px] font-semibold text-white">
-          O ranking fechou. Resultado na {ranking.resultDay}.
+    <div className="relative z-40 bg-[#c000ff] text-white">
+      <div className="mx-auto flex max-w-[520px] items-center justify-between gap-3 px-4 py-2.5 sm:px-6 lg:max-w-[1240px] lg:px-8">
+        <p className="min-w-0 text-[12.5px] leading-tight">
+          <b className="font-semibold">R$ 500 em jogos pro 1º</b>
+          <span className="text-white/85">
+            {" "}
+            · fecha em {t.d}d {pad(t.h)}h<span className="hidden sm:inline"> {pad(t.m)}m</span>
+          </span>
         </p>
-      ) : (
-        <div className="relative mt-5">
-          <p className="text-[11px] font-semibold uppercase tracking-[.14em] text-white/55">
-            {toXmas ? "Faltam pro Natal" : "Faltam pro ranking fechar"}
-          </p>
-          <div className="mt-2 grid grid-cols-4 gap-2">
-            {(
-              [
-                [t.d, "dias"],
-                [t.h, "horas"],
-                [t.m, "min"],
-                [t.s, "seg"],
-              ] as const
-            ).map(([v, l]) => (
-              <div
-                key={l}
-                className="rounded-[12px] border border-white/15 bg-white/[.06] py-2 text-center"
-              >
-                <span className="font-display block text-[22px] font-semibold tabular-nums leading-none">
-                  {now === null ? "--" : pad(v)}
-                </span>
-                <span className="mt-1 block text-[10.5px] text-white/55">{l}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {board && board.leader > 0 && !closed && (
-        <p className="relative mt-4 rounded-[12px] bg-white/[.08] px-3.5 py-2.5 text-[13px] leading-snug text-white/85">
-          Hoje o 1º está com <b className="text-white">{brl(board.leader)}</b>. Com{" "}
-          <b className="text-[#d77bff]">{brl(board.leader + 0.01)}</b> em compras você passa ele.
-        </p>
-      )}
-    </>
+        <a
+          href="/"
+          className="shrink-0 rounded-full bg-white px-3 py-1.5 text-[12px] font-bold text-[#8a00c2] hover:bg-white/90"
+        >
+          Todos os links
+        </a>
+      </div>
+    </div>
   );
 }
 
-/** Placar, consulta da posição e regras. Fica logo abaixo da capa. */
-function Placar({ board }: { board: Board | null }) {
-  const [open, setOpen] = useState(false);
-  const [rules, setRules] = useState(false);
+/* ---------- seção principal da /ranking ---------- */
+
+function Show({ now, board }: { now: number | null; board: Board | null }) {
   const [pedido, setPedido] = useState("");
   const [email, setEmail] = useState("");
   const [state, setState] = useState<"idle" | "loading" | "none" | "ok">("idle");
   const [me, setMe] = useState<Me | null>(null);
-
-  const rows: (Row | null)[] = Array.from(
+  const [rulesOpen, setRulesOpen] = useState(false);
+  const closed = now !== null && now > END;
+  const top: (Row | null)[] = Array.from(
     { length: ranking.showTop },
     (_, i) => board?.top[i] ?? null,
   );
@@ -193,180 +238,369 @@ function Placar({ board }: { board: Board | null }) {
     }
   };
 
-  return (
-    <section
-      id="placar"
-      aria-label="Placar do ranking"
-      className="mts-enter mt-4 scroll-mt-20 rounded-[24px] border border-mts-btn-border bg-mts-column p-4 sm:p-5"
-    >
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="font-display flex items-center gap-2.5 text-[22px] font-semibold text-mts-text">
-          <span aria-hidden className="h-5 w-1.5 rounded-full bg-[#c000ff]" />
-          Placar
-        </h2>
-        <span className="flex items-center gap-1.5 text-[12px] text-mts-muted">
-          <span className="relative flex h-2 w-2">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" />
-            <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
-          </span>
-          ao vivo{board ? ` · ${board.participants} na disputa` : ""}
-        </span>
-      </div>
+  const buy = (where: string) => {
+    track("links_clique", { item_name: `Ranking: escolher jogo (${where})` });
+    goTo("loja");
+  };
 
-      <ol className="mt-4 grid gap-2">
-        {rows.map((r, i) => {
-          const pos = i + 1;
-          const mine = me && me.pos === pos;
-          if (pos === 1)
-            return (
-              <li
-                key={pos}
-                className="relative flex items-center gap-3 overflow-hidden rounded-[18px] bg-[#c000ff] p-3.5 text-white shadow-[0_14px_40px_-16px_rgba(192,0,255,.9)]"
+  return (
+    <div className="mx-auto w-full max-w-[520px] px-4 pt-4 sm:px-6 lg:max-w-[1240px] lg:px-8 lg:pt-8">
+      {/* palco */}
+      <section
+        className="relative overflow-hidden rounded-[28px] bg-[#0b0b0f] px-5 pb-6 pt-6 text-white sm:px-8 lg:px-10 lg:py-10"
+        style={{
+          backgroundImage:
+            "radial-gradient(70% 60% at 85% 10%, rgba(192,0,255,.45), transparent 60%), radial-gradient(60% 50% at 0% 100%, rgba(192,0,255,.22), transparent 60%)",
+        }}
+      >
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 opacity-[.07] [background-image:linear-gradient(#fff_1px,transparent_1px),linear-gradient(90deg,#fff_1px,transparent_1px)] [background-size:28px_28px]"
+        />
+        <div className="relative grid gap-8 lg:grid-cols-[1.05fr_1fr] lg:items-center lg:gap-12">
+          <div>
+            <div className="flex items-center justify-between gap-3">
+              <a href="/" aria-label="Soccer Games">
+                <img src="/logo-soccer.png" alt="Soccer Games" className="h-9 w-9" />
+              </a>
+              <span className="flex items-center gap-1.5 rounded-full border border-white/20 px-3 py-1 text-[11.5px] font-semibold text-white/85">
+                <span className="relative flex h-2 w-2">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-70" />
+                  <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
+                </span>
+                Ao vivo{board ? ` · ${board.participants} na disputa` : ""}
+              </span>
+            </div>
+
+            <p className="mt-6 flex items-center gap-2 text-[13px] font-semibold text-[#d77bff]">
+              <Trophy className="h-4 w-4" strokeWidth={2} aria-hidden />
+              Ranking de dezembro
+            </p>
+            <h1 className="mt-1">
+              <span
+                className="font-display block text-[92px] font-black leading-[.88] tracking-[-.05em] sm:text-[120px]"
+                style={{ ...goldText, filter: "drop-shadow(0 10px 40px rgba(192,0,255,.55))" }}
               >
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/20">
-                  <Crown className="h-5 w-5" strokeWidth={2} aria-hidden />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="font-display block truncate text-[17px] font-semibold leading-tight">
-                    {r ? r.name : "Pode ser você"}
+                R$ 500
+              </span>
+              <span className="font-display mt-2 block text-[24px] font-semibold leading-tight sm:text-[28px]">
+                em jogos pra quem
+                <br />
+                mais comprar até 31/12.
+              </span>
+            </h1>
+            <p className="mt-3 max-w-[400px] text-[14px] leading-relaxed text-white/70">
+              Cada compra na Soccer soma no teu nome. Quem tiver o maior total no fim do mês leva o
+              vale. Presente de Natal também conta.
+            </p>
+
+            <div className="mt-5">
+              {closed ? (
+                <p className="text-[15px] font-semibold">
+                  O ranking fechou. Resultado na {ranking.resultDay}.
+                </p>
+              ) : (
+                <Countdown now={now} />
+              )}
+            </div>
+
+            <div className="mt-6 flex flex-wrap gap-2.5">
+              <button
+                type="button"
+                onClick={() => buy("palco")}
+                className="flex h-12 items-center gap-2 rounded-[12px] bg-[#c000ff] px-5 text-[15px] font-semibold text-white shadow-[0_14px_40px_-12px_rgba(192,0,255,.9)] transition hover:brightness-110"
+              >
+                Escolher meu jogo
+                <ArrowRight className="h-4 w-4" aria-hidden />
+              </button>
+              <button
+                type="button"
+                onClick={() => goTo("minha-posicao")}
+                className="flex h-12 items-center rounded-[12px] border border-white/25 px-5 text-[15px] font-semibold text-white transition hover:border-white/60"
+              >
+                Ver minha posição
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <Podium top={top} />
+            {board && board.leader > 0 && !closed && (
+              <p className="mt-4 rounded-[14px] border border-[#c000ff]/40 bg-[#c000ff]/15 px-4 py-3 text-[13.5px] leading-snug text-white/90">
+                Pra tomar o 1º lugar agora, basta chegar em{" "}
+                <b className="text-[#e7a6ff]">{brl(board.leader + 0.01)}</b> em compras.
+              </p>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* como funciona */}
+      <section aria-label="Como funciona" className="mt-4 grid gap-2.5 sm:grid-cols-3">
+        {(
+          [
+            [Gamepad2, "1. Compra seu jogo", "Qualquer jogo de PS4 ou PS5 na loja, de 10 a 31/12."],
+            [
+              Wallet,
+              "2. Tudo soma",
+              "Cada pedido pago soma no seu CPF. Comprou mais de uma vez, acumula.",
+            ],
+            [
+              Gift,
+              "3. O 1º leva R$ 500",
+              "Maior total em 31/12 ganha R$ 500 em vale-compra na Soccer.",
+            ],
+          ] as const
+        ).map(([Icon, title, text]) => (
+          <div
+            key={title}
+            className="flex items-start gap-3 rounded-[18px] border border-mts-btn-border bg-mts-column p-4"
+          >
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--mts-glow)] text-mts-accent">
+              <Icon className="h-5 w-5" strokeWidth={1.8} aria-hidden />
+            </span>
+            <span>
+              <span className="font-display block text-[16px] font-semibold text-mts-text">
+                {title}
+              </span>
+              <span className="mt-0.5 block text-[13px] leading-snug text-mts-muted">{text}</span>
+            </span>
+          </div>
+        ))}
+      </section>
+
+      {/* placar completo + minha posição */}
+      <section className="mt-4 grid gap-4 lg:grid-cols-[1.2fr_1fr] lg:items-start">
+        <div className="rounded-[24px] border border-mts-btn-border bg-mts-column p-4 sm:p-5">
+          <h2 className="font-display flex items-center gap-2.5 text-[20px] font-semibold text-mts-text">
+            <span aria-hidden className="h-5 w-1.5 rounded-full bg-[#c000ff]" />
+            Placar completo
+          </h2>
+          <p className="mt-1 text-[12.5px] text-mts-muted">
+            Total comprado por pessoa desde 10/12. Atualiza sozinho.
+          </p>
+          <ol className="mt-4 grid gap-1.5">
+            {top.map((r, i) => {
+              const pos = i + 1;
+              const mine = me && me.pos === pos;
+              const lead = pos === 1;
+              return (
+                <li
+                  key={pos}
+                  className={`flex items-center gap-3 rounded-[14px] px-3 py-2.5 ${lead ? "bg-[#0f0f0f] text-white" : mine ? "border border-[#c000ff] bg-[var(--mts-glow)]" : "bg-mts-page"}`}
+                >
+                  <span
+                    className={`flex h-7 w-8 shrink-0 items-center justify-center rounded-full text-[12px] font-bold ${lead ? "bg-[#c000ff] text-white" : "bg-[var(--mts-glow)] text-mts-accent"}`}
+                  >
+                    {pos}º
+                  </span>
+                  <span
+                    className={`min-w-0 flex-1 truncate text-[14px] font-medium ${lead ? "text-white" : "text-mts-text"}`}
+                  >
+                    {r ? r.name : <span className="text-mts-muted">Vaga aberta</span>}
                     {mine ? " (você)" : ""}
+                    {lead && r ? (
+                      <span className="ml-2 text-[11.5px] font-semibold text-[#d77bff]">
+                        leva R$ 500
+                      </span>
+                    ) : null}
                   </span>
-                  <span className="mt-0.5 block text-[12px] text-white/85">
-                    1º lugar · leva os R$ 500
+                  <span
+                    className={`shrink-0 text-[14px] font-semibold tabular-nums ${lead ? "text-white" : "text-mts-text"}`}
+                  >
+                    {r ? brl(r.total) : "—"}
                   </span>
+                </li>
+              );
+            })}
+            {me && me.pos > ranking.showTop && (
+              <li className="flex items-center gap-3 rounded-[14px] border border-[#c000ff] bg-[var(--mts-glow)] px-3 py-2.5">
+                <span className="flex h-7 min-w-8 shrink-0 items-center justify-center rounded-full bg-[#c000ff] px-1.5 text-[12px] font-bold text-white">
+                  {me.pos}º
                 </span>
-                <span className="font-display shrink-0 text-[17px] font-semibold tabular-nums">
-                  {r ? brl(r.total) : "R$ 0,00"}
+                <span className="min-w-0 flex-1 truncate text-[14px] font-medium text-mts-text">
+                  {me.name} (você)
+                </span>
+                <span className="shrink-0 text-[14px] font-semibold tabular-nums text-mts-text">
+                  {brl(me.total)}
                 </span>
               </li>
-            );
-          return (
-            <li
-              key={pos}
-              className={`flex items-center gap-3 rounded-[14px] border px-3.5 py-2.5 ${mine ? "border-[#c000ff] bg-[var(--mts-glow)]" : "border-mts-btn-border bg-mts-btn"}`}
-            >
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--mts-glow)] text-[12px] font-bold text-mts-accent">
-                {pos}º
-              </span>
-              <span className="min-w-0 flex-1 truncate text-[14px] font-medium text-mts-text">
-                {r ? r.name : <span className="text-mts-muted">Vaga aberta</span>}
-                {mine ? " (você)" : ""}
-              </span>
-              <span className="shrink-0 text-[14px] font-semibold tabular-nums text-mts-text">
-                {r ? brl(r.total) : "—"}
-              </span>
-            </li>
-          );
-        })}
-      </ol>
-
-      {me && me.pos > ranking.showTop && (
-        <div className="mt-2 flex items-center gap-3 rounded-[14px] border border-[#c000ff] bg-[var(--mts-glow)] px-3.5 py-2.5">
-          <span className="flex h-7 min-w-7 shrink-0 items-center justify-center rounded-full bg-[#c000ff] px-1.5 text-[12px] font-bold text-white">
-            {me.pos}º
-          </span>
-          <span className="min-w-0 flex-1 truncate text-[14px] font-medium text-mts-text">
-            {me.name} (você)
-          </span>
-          <span className="shrink-0 text-[14px] font-semibold tabular-nums text-mts-text">
-            {brl(me.total)}
-          </span>
+            )}
+          </ol>
         </div>
-      )}
 
-      {state === "ok" && me && (
-        <p className="mt-3 rounded-[14px] bg-[#0f0f0f] px-4 py-3 text-[13.5px] leading-snug text-white">
-          {me.pos === 1 ? (
-            <>Você tá em 1º. Segura até 31/12 que os R$ 500 são seus.</>
-          ) : (
-            <>
-              Você tá em <b>{me.pos}º</b>. Faltam{" "}
-              <b className="text-[#d77bff]">{brl(me.toLead)}</b> em compras pra passar o 1º.
-            </>
-          )}
-        </p>
-      )}
-
-      <div className="mt-3 grid grid-cols-2 gap-2">
-        <button
-          type="button"
-          onClick={() => {
-            track("links_clique", { item_name: "Ranking: escolher jogo" });
-            goTo("loja");
-          }}
-          className="flex h-12 items-center justify-center rounded-[12px] bg-[#0f0f0f] text-[14px] font-semibold text-white hover:opacity-90"
-        >
-          Escolher meu jogo
-        </button>
-        <button
-          type="button"
-          onClick={() => setOpen((v) => !v)}
-          aria-expanded={open}
-          className="flex h-12 items-center justify-center rounded-[12px] border border-mts-btn-border bg-mts-btn text-[14px] font-semibold text-mts-text hover:border-mts-ink"
-        >
-          Minha posição
-        </button>
-      </div>
-
-      {open && (
-        <form onSubmit={lookup} className="mt-3 grid gap-2">
-          <p className="text-[12.5px] leading-snug text-mts-muted">
-            Coloca o número de um pedido teu e o e-mail que você usou nele.
-          </p>
-          <input
-            inputMode="numeric"
-            placeholder="Nº do pedido"
-            value={pedido}
-            onChange={(e) => setPedido(e.target.value)}
-            required
-            className="h-12 rounded-[12px] border border-mts-btn-border bg-mts-btn px-4 text-[15px] text-mts-text outline-none placeholder:text-mts-muted focus:border-[#c000ff]"
-          />
-          <input
-            type="email"
-            placeholder="E-mail do pedido"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-            className="h-12 rounded-[12px] border border-mts-btn-border bg-mts-btn px-4 text-[15px] text-mts-text outline-none placeholder:text-mts-muted focus:border-[#c000ff]"
-          />
-          <button
-            type="submit"
-            disabled={state === "loading"}
-            className="h-12 rounded-[12px] bg-[#c000ff] text-[14px] font-semibold text-white disabled:opacity-70"
+        <div className="grid gap-4">
+          <form
+            id="minha-posicao"
+            onSubmit={lookup}
+            className="scroll-mt-6 rounded-[24px] bg-[radial-gradient(120%_100%_at_100%_0%,#ff2d87_0%,#a400d6_45%,#8a00c2_100%)] p-5 text-white"
           >
-            {state === "loading" ? "Buscando..." : "Ver minha posição"}
-          </button>
-          {state === "none" && (
-            <p className="text-[13px] leading-snug text-[#c2185b]">
-              Não achei esse pedido no ranking. Confere o número e o e-mail. Só contam pedidos pagos
-              a partir de 10/12.
+            <h2 className="font-display text-[20px] font-semibold">Em que lugar eu tô?</h2>
+            <p className="mt-1 text-[13px] leading-snug text-white/85">
+              Coloca o número de um pedido teu e o e-mail que você usou nele.
             </p>
-          )}
-        </form>
-      )}
+            <div className="mt-4 grid gap-2">
+              <input
+                inputMode="numeric"
+                placeholder="Nº do pedido"
+                value={pedido}
+                onChange={(e) => setPedido(e.target.value)}
+                required
+                className="h-12 rounded-[12px] bg-white px-4 text-[15px] text-[#0f0f0f] outline-none placeholder:text-[#8d8b96]"
+              />
+              <input
+                type="email"
+                placeholder="E-mail do pedido"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+                className="h-12 rounded-[12px] bg-white px-4 text-[15px] text-[#0f0f0f] outline-none placeholder:text-[#8d8b96]"
+              />
+              <button
+                type="submit"
+                disabled={state === "loading"}
+                className="h-12 rounded-[12px] bg-[#0f0f0f] text-[15px] font-semibold text-white transition hover:bg-black disabled:opacity-70"
+              >
+                {state === "loading" ? "Buscando..." : "Ver minha posição"}
+              </button>
+            </div>
+            {state === "ok" && me && (
+              <div className="mt-3 rounded-[14px] bg-white/15 p-3.5">
+                <p className="font-display text-[26px] font-semibold leading-none">
+                  {me.pos}º lugar
+                </p>
+                <p className="mt-1.5 text-[13.5px] leading-snug text-white/90">
+                  {me.pos === 1 ? (
+                    <>Você tá na frente com {brl(me.total)}. Segura até 31/12.</>
+                  ) : (
+                    <>
+                      Você tem {brl(me.total)}. Faltam <b>{brl(me.toLead)}</b> pra passar o 1º.
+                    </>
+                  )}
+                </p>
+                {me.pos !== 1 && (
+                  <button
+                    type="button"
+                    onClick={() => buy("minha posição")}
+                    className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-[12px] bg-white text-[14px] font-bold text-[#8a00c2]"
+                  >
+                    Escolher o próximo jogo <ArrowRight className="h-4 w-4" aria-hidden />
+                  </button>
+                )}
+              </div>
+            )}
+            {state === "none" && (
+              <p className="mt-3 rounded-[12px] bg-black/25 px-3.5 py-2.5 text-[13px] leading-snug">
+                Não achei esse pedido. Confere o número e o e-mail. Só contam pedidos pagos a partir
+                de 10/12.
+              </p>
+            )}
+          </form>
 
-      <button
-        type="button"
-        onClick={() => setRules((v) => !v)}
-        aria-expanded={rules}
-        className="mt-3 flex w-full items-center justify-between border-t border-mts-btn-border pt-3 text-left text-[13px] font-semibold text-mts-text"
-      >
-        Como funciona
-        <ChevronDown
-          className={`h-4 w-4 text-mts-muted transition-transform ${rules ? "rotate-180" : ""}`}
-          aria-hidden
-        />
-      </button>
-      {rules && (
-        <ol className="mt-2 grid list-decimal gap-1.5 pl-5 text-[13px] leading-relaxed text-mts-muted">
-          {rankingRules.map((r) => (
-            <li key={r}>{r}</li>
-          ))}
-        </ol>
-      )}
-    </section>
+          <div className="rounded-[24px] border border-mts-btn-border bg-mts-column p-5">
+            <button
+              type="button"
+              onClick={() => setRulesOpen((v) => !v)}
+              aria-expanded={rulesOpen}
+              className="flex w-full items-center justify-between text-left"
+            >
+              <span className="font-display text-[16px] font-semibold text-mts-text">
+                Regras do ranking
+              </span>
+              <span className="text-[13px] font-semibold text-mts-accent">
+                {rulesOpen ? "Fechar" : "Ler"}
+              </span>
+            </button>
+            {rulesOpen && (
+              <ol className="mt-3 grid list-decimal gap-1.5 pl-5 text-[13px] leading-relaxed text-mts-muted">
+                {rankingRules.map((r) => (
+                  <li key={r}>{r}</li>
+                ))}
+              </ol>
+            )}
+          </div>
+        </div>
+      </section>
+
+      <p className="mt-8 text-center text-[12px] font-semibold uppercase tracking-[.16em] text-mts-muted">
+        Escolha seu jogo e suba no placar
+      </p>
+    </div>
   );
 }
+
+/* ---------- card no links principal ---------- */
+
+export function RankingTeaser() {
+  const board = useBoard();
+  const now = useNow();
+  if (now !== null && !isRankingOn(now)) return null;
+  const closed = now !== null && now > END;
+  const t = split(END - (now ?? START));
+  const top = [0, 1, 2].map((i) => board?.top[i] ?? null);
+  return (
+    <a
+      href="/ranking"
+      onClick={() =>
+        track("links_clique", { item_name: "Ranking: card do links", item_url: "/ranking" })
+      }
+      className="mts-enter group relative mt-4 block overflow-hidden rounded-[24px] bg-[#0b0b0f] p-5 text-white transition-transform active:scale-[.99]"
+      style={{
+        backgroundImage:
+          "radial-gradient(90% 80% at 100% 0%, rgba(192,0,255,.55), transparent 60%), radial-gradient(70% 60% at 0% 100%, rgba(255,45,135,.18), transparent 60%)",
+      }}
+    >
+      <span className="flex items-center justify-between gap-3">
+        <span className="flex items-center gap-1.5 text-[12.5px] font-semibold text-[#d77bff]">
+          <Trophy className="h-4 w-4" strokeWidth={2} aria-hidden />
+          Ranking de dezembro
+        </span>
+        <span className="flex items-center gap-1.5 text-[11.5px] text-white/70">
+          <span className="h-2 w-2 rounded-full bg-emerald-400" />
+          {closed ? "fechado" : `fecha em ${t.d}d ${pad(t.h)}h`}
+        </span>
+      </span>
+      <span className="mt-2 flex items-end gap-3">
+        <span
+          className="font-display shrink-0 whitespace-nowrap text-[56px] font-black leading-[.85] tracking-[-.05em]"
+          style={goldText}
+        >
+          R$ 500
+        </span>
+        <span className="pb-1 text-[13px] leading-tight text-white/80">
+          em jogos pra quem
+          <br />
+          mais comprar até 31/12
+        </span>
+      </span>
+      <span className="mt-4 grid gap-1.5">
+        {top.map((r, i) => (
+          <span
+            key={i}
+            className={`flex items-center gap-2.5 rounded-[12px] px-3 py-2 ${i === 0 ? "bg-[#c000ff]" : "bg-white/[.07]"}`}
+          >
+            <span className="w-6 text-[12px] font-bold text-white/80">{i + 1}º</span>
+            <span className="min-w-0 flex-1 truncate text-[13.5px] font-medium">
+              {r?.name ?? "Vaga aberta"}
+            </span>
+            <span className="text-[13.5px] font-semibold tabular-nums">
+              {r ? brl(r.total) : "—"}
+            </span>
+          </span>
+        ))}
+      </span>
+      <span className="mt-4 flex items-center justify-between rounded-[12px] bg-white px-4 py-3 text-[14px] font-bold text-[#8a00c2]">
+        Ver placar e minha posição
+        <ArrowRight
+          className="h-4 w-4 transition-transform group-hover:translate-x-0.5"
+          aria-hidden
+        />
+      </span>
+    </a>
+  );
+}
+
+/* ---------- página ---------- */
 
 export function RankingPage() {
   const now = useNow();
@@ -385,8 +619,7 @@ export function RankingPage() {
       quickAnswers={quickAnswers}
       community={community}
       topStrip={<Strip now={now} />}
-      heroSlot={<Hero now={now} board={board} />}
-      asideTop={<Placar board={board} />}
+      topSlot={<Show now={now} board={board} />}
     />
   );
 }

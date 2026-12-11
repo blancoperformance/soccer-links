@@ -89,7 +89,6 @@ function split(ms: number) {
 const goTo = (id: string, block: ScrollLogicalPosition = "start") =>
   document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block });
 
-const siteUrl = (content: string) => `${ranking.store}/?${ranking.utm}&utm_content=${content}`;
 const first = (name: string) => name.split(" ")[0] ?? name;
 
 /** Jogos que sozinhos cobrem a diferença: os mais baratos que passam do valor que falta. */
@@ -271,15 +270,16 @@ function Strip({ now, board }: { now: number | null; board: Board | null }) {
               · fecha em {t.d}d {pad(t.h)}h<span className="hidden sm:inline"> {pad(t.m)}m</span>
             </span>
           </p>
-          <a
-            href={siteUrl("barra-topo")}
-            onClick={() =>
-              track("links_clique", { item_name: "Ranking: barra do topo, ir pro site" })
-            }
-            className="shrink-0 rounded-full bg-white px-3 py-1.5 text-[12px] font-bold text-[#8a00c2] hover:bg-white/90"
+          <button
+            type="button"
+            onClick={() => {
+              track("links_clique", { item_name: "Ranking: barra do topo, escolher jogo" });
+              goTo("loja");
+            }}
+            className="shrink-0 rounded-full bg-white px-3.5 py-1.5 text-[12px] font-bold text-[#8a00c2] hover:bg-white/90"
           >
-            Ir pro site
-          </a>
+            Escolher jogo
+          </button>
         </div>
       </div>
       <Ticker board={board} now={now} />
@@ -354,8 +354,8 @@ function Show({ now, board }: { now: number | null; board: Board | null }) {
         <div className="lg:grid lg:grid-cols-2 lg:items-center lg:gap-x-10">
           <div className="mt-4 grid grid-cols-[1fr_auto] items-center gap-4">
             <h1 className="font-display text-[25px] font-bold leading-[1.12] sm:text-[34px]">
-              Quem mais comprar até 31/12 ganha <span className="whitespace-nowrap text-[#d77bff]">R$ 500</span> em
-              jogos.
+              Quem mais comprar até 31/12 ganha{" "}
+              <span className="whitespace-nowrap text-[#d77bff]">R$ 500</span> em jogos.
             </h1>
             <Voucher compact />
           </div>
@@ -392,17 +392,20 @@ function Show({ now, board }: { now: number | null; board: Board | null }) {
 
           <div className="lg:col-start-1">
             <div className="mt-4 grid grid-cols-2 gap-2">
-              <a
-                href={siteUrl("palco")}
-                onClick={() => track("links_clique", { item_name: "Ranking: topo, ir pro site" })}
-                className="rk-pulse flex h-12 items-center justify-center gap-1.5 rounded-[12px] bg-[#c000ff] text-[14.5px] font-semibold text-white"
+              <button
+                type="button"
+                onClick={() => {
+                  track("links_clique", { item_name: "Ranking: topo, escolher jogo" });
+                  goTo("loja");
+                }}
+                className="rk-pulse flex h-12 items-center justify-center gap-1.5 rounded-[12px] bg-[#c000ff] px-4 text-[14.5px] font-semibold text-white"
               >
-                Comprar no site <ArrowRight className="h-4 w-4" aria-hidden />
-              </a>
+                Escolher meu jogo <ArrowRight className="h-4 w-4 shrink-0" aria-hidden />
+              </button>
               <button
                 type="button"
                 onClick={() => goTo("minha-posicao", "center")}
-                className="flex h-12 items-center justify-center rounded-[12px] border border-white/25 text-[14.5px] font-semibold text-white hover:border-white/60"
+                className="flex h-12 items-center justify-center rounded-[12px] border border-white/25 px-4 text-[14.5px] font-semibold text-white hover:border-white/60"
               >
                 Minha posição
               </button>
@@ -549,16 +552,17 @@ function Show({ now, board }: { now: number | null; board: Board | null }) {
                     me.pos === 1 ? "Um desses e você abre vantagem" : "Só um desses já te põe em 1º"
                   }
                 />
-                <a
-                  href={siteUrl("minha-posicao")}
-                  onClick={() =>
-                    track("links_clique", { item_name: "Ranking: minha posição, comprar agora" })
-                  }
-                  className="mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-[12px] bg-white text-[15px] font-bold text-[#8a00c2]"
+                <button
+                  type="button"
+                  onClick={() => {
+                    track("links_clique", { item_name: "Ranking: minha posição, escolher jogo" });
+                    goTo("loja");
+                  }}
+                  className="mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-[12px] bg-white px-4 text-[15px] font-bold text-[#8a00c2]"
                 >
-                  {me.pos === 1 ? "Garantir meu 1º lugar" : "Comprar agora e subir"}
+                  {me.pos === 1 ? "Garantir meu 1º lugar" : "Escolher jogo e subir"}
                   <ArrowRight className="h-4 w-4" aria-hidden />
-                </a>
+                </button>
               </div>
             )}
             {state === "none" && (
